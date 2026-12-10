@@ -7,7 +7,9 @@
 # pull_request_target has write access to the repo, and can read secrets.
 # This is required because Dependabot PRs are treated as fork PRs: the
 # GITHUB_TOKEN is read-only and secrets are unavailable with a plain
-# pull_request trigger.  The action mitigates the risk by:
+# pull_request trigger.  The risk is mitigated by:
+#   - Only running the job for Dependabot PRs from this repository, and
+#     only creating the app token for events triggered by Dependabot.
 #   - Never executing code from the PR (migrate.py is fetched from an
 #     upstream tag, not from the checked-out branch).
 #   - Gating migration steps on github.actor == 'dependabot[bot]'.
@@ -38,13 +40,26 @@ jobs:
     # be executed to meet the "Required check" condition for merging, but we
     # don't need to actually run the job, having the job present as Skipped is
     # enough.
+    #
+    # Only Dependabot PRs from this repository are handled.  The PR author is
+    # checked instead of the actor, because humans trigger the workflow too,
+    # when they change the intervention labels.
     if: |
       github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
       contains(github.event.pull_request.title, 'the repo-config group')
     runs-on: ubuntu-24.04
     steps:
       - name: Generate token
         id: create-app-token
+        # The action only uses this token when Dependabot triggered the event
+        # and it is not a label change, so don't create it otherwise.  Label
+        # changes are handled with the GITHUB_TOKEN.
+        if: |
+          github.actor == 'dependabot[bot]' &&
+          github.event.action != 'labeled' &&
+          github.event.action != 'unlabeled'
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.FREQUENZ_AUTO_DEPENDABOT_APP_ID }}

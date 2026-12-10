@@ -57,11 +57,19 @@ permissions:
 jobs:
   repo-config-migration:
     name: Migrate Repo Config
-    if: contains(github.event.pull_request.title, 'the repo-config group')
+    if: |
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.title, 'the repo-config group')
     runs-on: ubuntu-24.04
     steps:
       - name: Generate token
         id: create-app-token
+        if: |
+          github.actor == 'dependabot[bot]' &&
+          github.event.action != 'labeled' &&
+          github.event.action != 'unlabeled'
         uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
         with:
           app-id: ${{ secrets.FREQUENZ_AUTO_DEPENDABOT_APP_ID }}
@@ -119,9 +127,18 @@ The key repo-config-specific settings are:
 * **`migrated-label`**, **`intervention-pending-label`**,
   **`intervention-done-label`** — custom label names following the
   `tool:repo-config:migration:*` naming convention.
-* **`if` condition** — matches PRs with `the repo-config group` in the
+* **Job `if` condition** — matches PRs with `the repo-config group` in the
   title, which is how [Dependabot] names PRs for the `repo-config`
-  dependency group.
+  dependency group.  It also requires the PR to be opened by [Dependabot]
+  from a branch in the same repository, so PRs from forks never get to the
+  steps using secrets.  It checks the PR author instead of the actor,
+  because humans trigger the workflow too, when they change the
+  intervention labels.  For any other PR the job is skipped, which still
+  satisfies a required check.
+* **Token step `if` condition** — the action only uses `token` for events
+  triggered by [Dependabot] that are not label changes, so the token is
+  not created for any other event.  Label changes are handled with
+  `GITHUB_TOKEN`.
 * **`merge_group` trigger** — lets you use the workflow as a required check in
   repositories that gate merges through the merge queue.
 

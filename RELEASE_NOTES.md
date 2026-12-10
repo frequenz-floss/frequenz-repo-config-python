@@ -65,6 +65,8 @@ But you might still need to adapt your code:
 
   The entry goes after the `once::` ones, as later filters take precedence, and before any project-specific filter, which can then still override it.
 
+- The repo-config migration workflow (`repo-config-migration.yaml`) now only runs for pull requests opened by Dependabot from a branch in the same repository. Before, it ran for any pull request with `the repo-config group` in its title, including pull requests from forks, and created a GitHub App token with write permissions for them. The token wasn't exposed to the pull request author, and the migration and approval steps only ran for Dependabot, but the token shouldn't exist for those pull requests at all. The token is now also only created for events triggered by Dependabot that aren't label changes, which are the only ones that use it. The migration script updates existing projects too.
+
 ## Bug Fixes
 
 <!-- Here goes notable bug fixes that are worth a special mention or explanation -->
