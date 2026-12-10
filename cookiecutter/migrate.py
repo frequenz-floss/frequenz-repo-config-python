@@ -69,6 +69,9 @@ def main() -> None:
     print("Making the use of our own deprecated symbols an error in pytest...")
     migrate_own_deprecations_are_errors()
     print("=" * 72)
+    print("Only creating the repo-config migration app token for Dependabot...")
+    migrate_repo_config_migration_workflow()
+    print("=" * 72)
     print()
 
     if _manual_steps:
@@ -1896,6 +1899,157 @@ def migrate_own_deprecations_are_errors() -> None:
         print(f"  Updated {pyproject}: deprecations of {package} are now errors")
     except OSError as exc:
         manual_step(f"Failed to update {pyproject}: {exc}. {hint}")
+
+
+_REPO_CONFIG_MIGRATION_OLD_JOB_IF = """\
+    if: |
+      github.event_name == 'pull_request_target' &&
+      contains(github.event.pull_request.title, 'the repo-config group')
+"""
+"""The job condition the repo-config migration workflow had before."""
+
+_REPO_CONFIG_MIGRATION_NEW_JOB_IF = """\
+    if: |
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.title, 'the repo-config group')
+"""
+"""The job condition that only lets Dependabot PRs from the repository in."""
+
+_REPO_CONFIG_MIGRATION_NEW_JOB_IF_COMMENT = """\
+    #
+    # Only Dependabot PRs from this repository are handled.  The PR author is
+    # checked instead of the actor, because humans trigger the workflow too,
+    # when they change the intervention labels.
+"""
+"""The comment explaining the new job condition, added right before it."""
+
+_REPO_CONFIG_MIGRATION_TOKEN_ID = "        id: create-app-token\n"
+"""The line identifying the step that creates the app token."""
+
+_REPO_CONFIG_MIGRATION_TOKEN_IF = """\
+        if: |
+          github.actor == 'dependabot[bot]' &&
+          github.event.action != 'labeled' &&
+          github.event.action != 'unlabeled'
+"""
+"""The condition that only creates the app token when the action uses it."""
+
+_REPO_CONFIG_MIGRATION_TOKEN_IF_COMMENT = """\
+        # The action only uses this token when Dependabot triggered the event
+        # and it is not a label change, so don't create it otherwise.  Label
+        # changes are handled with the GITHUB_TOKEN.
+"""
+"""The comment explaining the token condition, added right before it."""
+
+_REPO_CONFIG_MIGRATION_OLD_HEADER = (
+    "# pull_request trigger.  The action mitigates the risk by:\n"
+)
+"""The header comment line introducing the mitigations before."""
+
+_REPO_CONFIG_MIGRATION_NEW_HEADER = """\
+# pull_request trigger.  The risk is mitigated by:
+#   - Only running the job for Dependabot PRs from this repository, and
+#     only creating the app token for events triggered by Dependabot.
+"""
+"""The header comment lines introducing the mitigations now."""
+
+
+def migrate_repo_config_migration_workflow() -> None:
+    """Only create the repo-config migration app token for Dependabot.
+
+    The workflow runs on `pull_request_target`, and its job condition only
+    checked the PR title, so a PR from a fork with a matching title got a
+    GitHub App token with write permissions.  The job condition now also
+    requires the PR to be opened by Dependabot from a branch in the same
+    repository, and the token is only created for the events where the
+    action uses it.
+
+    The job condition and the token step are updated independently, and
+    whichever doesn't look like what the template generated is reported as a
+    manual step.  The header comment is updated only if it is unchanged, as
+    it doesn't affect how the workflow runs.
+    """
+    path = Path(".github/workflows/repo-config-migration.yaml")
+    manual_hint = (
+        "Please update it manually to match the template: add "
+        "`github.event.pull_request.user.login == 'dependabot[bot]'` and "
+        "`github.event.pull_request.head.repo.full_name == github.repository` "
+        "to the job `if` condition, and only run the `create-app-token` step "
+        "`if: github.actor == 'dependabot[bot]' && github.event.action != "
+        "'labeled' && github.event.action != 'unlabeled'`."
+    )
+
+    if not path.exists():
+        manual_step(
+            f"{path} is missing. Generated projects are expected to have this "
+            "workflow; please restore it from the template."
+        )
+        return
+
+    try:
+        content = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    except OSError as exc:
+        manual_step(f"Failed to read {path}: {exc}. {manual_hint}")
+        return
+
+    original = content
+
+    if _REPO_CONFIG_MIGRATION_NEW_JOB_IF in content:
+        print(f"  Skipped {path}: the job condition is already up to date")
+    elif _REPO_CONFIG_MIGRATION_OLD_JOB_IF in content:
+        content = content.replace(
+            _REPO_CONFIG_MIGRATION_OLD_JOB_IF,
+            _REPO_CONFIG_MIGRATION_NEW_JOB_IF_COMMENT
+            + _REPO_CONFIG_MIGRATION_NEW_JOB_IF,
+            1,
+        )
+    else:
+        manual_step(
+            f"The job `if` condition in {path} doesn't match the template. "
+            f"{manual_hint}"
+        )
+
+    token_step = content.find(_REPO_CONFIG_MIGRATION_TOKEN_ID)
+    if token_step == -1:
+        manual_step(
+            f"Couldn't find the `create-app-token` step in {path}. {manual_hint}"
+        )
+    else:
+        token_step_end = token_step + len(_REPO_CONFIG_MIGRATION_TOKEN_ID)
+        if content.startswith(
+            _REPO_CONFIG_MIGRATION_TOKEN_IF, token_step_end
+        ) or content.startswith(
+            _REPO_CONFIG_MIGRATION_TOKEN_IF_COMMENT + _REPO_CONFIG_MIGRATION_TOKEN_IF,
+            token_step_end,
+        ):
+            print(f"  Skipped {path}: the token step condition is already up to date")
+        elif content.startswith("        uses:", token_step_end):
+            content = (
+                content[:token_step_end]
+                + _REPO_CONFIG_MIGRATION_TOKEN_IF_COMMENT
+                + _REPO_CONFIG_MIGRATION_TOKEN_IF
+                + content[token_step_end:]
+            )
+        else:
+            manual_step(
+                f"The `create-app-token` step in {path} doesn't match the "
+                f"template. {manual_hint}"
+            )
+
+    content = content.replace(
+        _REPO_CONFIG_MIGRATION_OLD_HEADER, _REPO_CONFIG_MIGRATION_NEW_HEADER, 1
+    )
+
+    if content == original:
+        return
+
+    try:
+        replace_file_atomically(path, content)
+        print(f"  Updated {path}: only create the app token for Dependabot PRs")
+    except OSError as exc:
+        manual_step(f"Failed to update {path}: {exc}. {manual_hint}")
 
 
 def manual_step(message: str) -> None:

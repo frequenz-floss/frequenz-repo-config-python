@@ -57,11 +57,19 @@ permissions:
 jobs:
   repo-config-migration:
     name: Migrate Repo Config
-    if: contains(github.event.pull_request.title, 'the repo-config group')
+    if: |
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.title, 'the repo-config group')
     runs-on: ubuntu-24.04
     steps:
       - name: Generate token
         id: create-app-token
+        if: |
+          github.actor == 'dependabot[bot]' &&
+          github.event.action != 'labeled' &&
+          github.event.action != 'unlabeled'
         uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
         with:
           app-id: ${{ secrets.FREQUENZ_AUTO_DEPENDABOT_APP_ID }}
@@ -119,9 +127,18 @@ The key repo-config-specific settings are:
 * **`migrated-label`**, **`intervention-pending-label`**,
   **`intervention-done-label`** — custom label names following the
   `tool:repo-config:migration:*` naming convention.
-* **`if` condition** — matches PRs with `the repo-config group` in the
+* **Job `if` condition** — matches PRs with `the repo-config group` in the
   title, which is how [Dependabot] names PRs for the `repo-config`
-  dependency group.
+  dependency group.  It also requires the PR to be opened by [Dependabot]
+  from a branch in the same repository, so PRs from forks never get to the
+  steps using secrets.  It checks the PR author instead of the actor,
+  because humans trigger the workflow too, when they change the
+  intervention labels.  For any other PR the job is skipped, which still
+  satisfies a required check.
+* **Token step `if` condition** — the action only uses `token` for events
+  triggered by [Dependabot] that are not label changes, so the token is
+  not created for any other event.  Label changes are handled with
+  `GITHUB_TOKEN`.
 * **`merge_group` trigger** — lets you use the workflow as a required check in
   repositories that gate merges through the merge queue.
 
@@ -141,6 +158,11 @@ The workflow requires:
 * **A [GitHub App][GitHub App]** configured as described in the [GitHub App
   for Dependabot
   workflows](start-a-new-project/configure-github.md#github-app-for-dependabot-workflows)
+  section.
+
+* **The `pull_request_target` event allowed** for the workflow, in public
+  repositories, as described in the [Allow `pull_request_target`
+  workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
   section.
 
 * **A `REPO_CONFIG_MIGRATION_TOKEN` secret** — a token (e.g. a fine-grained PAT) that
@@ -363,6 +385,10 @@ The workflow requires:
   workflows](start-a-new-project/configure-github.md#github-app-for-dependabot-workflows)
   section.  The same app used by `auto-dependabot.yaml` and
   `repo-config-migration.yaml` is fine.
+* **The `pull_request_target` event allowed** for the workflow, in public
+  repositories, as described in the [Allow `pull_request_target`
+  workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+  section.
 * **Auto-merge enabled** in the repository settings (Settings > General >
   Pull Requests > Allow auto-merge).
 * **The three new Dependabot groups** in `.github/dependabot.yml`:
@@ -446,6 +472,11 @@ The workflow shares the same [GitHub App][GitHub App] as the repo-config and
 auto-dependabot workflows.  No additional secrets are needed — the black
 migration script does not make GitHub API calls.
 
+In public repositories, the `pull_request_target` event must be allowed for the
+workflow, as described in the [Allow `pull_request_target`
+workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+section.
+
 ## isort migration workflow
 
 Projects generated from the template also include a workflow
@@ -490,6 +521,11 @@ never exposed to the script.
 The workflow shares the same [GitHub App][GitHub App] as the repo-config and
 auto-dependabot workflows.  No additional secrets are needed — the isort
 migration script does not make GitHub API calls.
+
+In public repositories, the `pull_request_target` event must be allowed for the
+workflow, as described in the [Allow `pull_request_target`
+workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+section.
 
 It also relies on the template's `dependabot.yml` excluding `isort` from the
 `patch` and `minor` groups, so every `isort` update arrives as an individual

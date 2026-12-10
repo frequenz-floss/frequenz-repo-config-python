@@ -137,6 +137,45 @@ Pages](index.md#initialize-github-pages.md) section.
 
 ## GitHub Actions
 
+### Allow `pull_request_target` workflows
+
+Some of the generated workflows run on the `pull_request_target` event,
+because they need a token with write access to act on pull requests opened by
+[Dependabot] or from forks:
+
+* `auto-dependabot.yaml`
+* `repo-config-migration.yaml`
+* `black-migration.yaml`
+* `isort-migration.yaml`
+* `grpc-migration.yaml` (API projects only)
+* `labeler.yml`
+
+GitHub [blocks `pull_request_target` by default in public
+repositories][pull_request_target-policy]. When the event is blocked, these
+workflows end with a *Startup failure* without running any job. Some of them
+are required status checks, so no pull request can be merged either.
+
+To allow the event only for these workflows, create an [Actions
+policy][actions-policies] in the repository settings, under *Actions* >
+*Policies*. You can also create it in the organization settings, to cover all
+its repositories at once.
+
+* In *Target workflows*, use *Include by pattern* and add the paths of the
+  workflows above, for example `.github/workflows/labeler.yml`.
+
+* In *Restrict events*, allow `pull_request_target` and `merge_group`.
+
+    The allowed events are an allowlist for the targeted workflows. The
+    migration workflows also run on `merge_group` to report their status check
+    in the merge queue, so they need both events.
+
+* Don't restrict actors in this policy. A run triggered by an actor that isn't
+  allowed fails completely, so a required status check would fail instead of
+  being reported as skipped.
+
+After creating the policy, check the *Policy insights* page to make sure these
+workflows are no longer blocked.
+
 ### GitHub App for Dependabot workflows
 
 The templates include several workflows that act on [Dependabot] PRs:
@@ -151,6 +190,10 @@ The templates include several workflows that act on [Dependabot] PRs:
 * **`black-migration.yaml`** — reformats code when [Dependabot] opens a major
   `black` update PR (see
   [Black formatting migration workflow](../advanced-usage.md#black-formatting-migration-workflow)
+  for details).
+* **`isort-migration.yaml`** — reorders imports when [Dependabot] opens an
+  `isort` update PR (see
+  [isort migration workflow](../advanced-usage.md#isort-migration-workflow)
   for details).
 * **`grpc-migration.yaml`** — for API projects only, syncs `grpcio` and
   `protobuf` runtime floors after matching Dependabot updates (see
@@ -178,5 +221,7 @@ exposed to the migration script as `GH_TOKEN` / `GITHUB_TOKEN`
 > again as soon as the migration is done. This minimizes the risk of abuse in
 > case of a security issue in the migration script.
 
+[actions-policies]: https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution
 [Dependabot]: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
 [GitHub App]: https://docs.github.com/en/apps/creating-github-apps
+[pull_request_target-policy]: https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target
