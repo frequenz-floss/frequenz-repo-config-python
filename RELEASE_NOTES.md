@@ -67,6 +67,8 @@ But you might still need to adapt your code:
 
 - The repo-config migration workflow (`repo-config-migration.yaml`) now only runs for pull requests opened by Dependabot from a branch in the same repository. Before, it ran for any pull request with `the repo-config group` in its title, including pull requests from forks, and created a GitHub App token with write permissions for them. The token wasn't exposed to the pull request author, and the migration and approval steps only ran for Dependabot, but the token shouldn't exist for those pull requests at all. The token is now also only created for events triggered by Dependabot that aren't label changes, which are the only ones that use it. The migration script updates existing projects too.
 
+- The `auto-dependabot.yaml` workflow now uses [`dependabot-auto-approve` v1.6.1](https://github.com/frequenz-floss/dependabot-auto-approve/releases/tag/v1.6.1), which pins `dependabot/fetch-metadata` to a commit hash instead of a tag that can be moved. Dependabot updates existing projects.
+
 ## Bug Fixes
 
 <!-- Here goes notable bug fixes that are worth a special mention or explanation -->

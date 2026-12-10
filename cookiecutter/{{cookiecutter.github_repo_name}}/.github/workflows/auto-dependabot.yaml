@@ -47,7 +47,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Auto-merge Dependabot PR
-        uses: frequenz-floss/dependabot-auto-approve@e943399cc9d76fbb6d7faae446cd57301d110165 # v1.5.0
+        uses: frequenz-floss/dependabot-auto-approve@d5d78d057ba2a3a572fe99eae90d8159c0387baf # v1.6.1
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           dependency-type: 'all'
