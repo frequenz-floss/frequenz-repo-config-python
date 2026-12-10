@@ -143,6 +143,11 @@ The workflow requires:
   workflows](start-a-new-project/configure-github.md#github-app-for-dependabot-workflows)
   section.
 
+* **The `pull_request_target` event allowed** for the workflow, in public
+  repositories, as described in the [Allow `pull_request_target`
+  workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+  section.
+
 * **A `REPO_CONFIG_MIGRATION_TOKEN` secret** — a token (e.g. a fine-grained PAT) that
   gives the migration script access to the GitHub API.  See the [GitHub App
   for Dependabot
@@ -363,6 +368,10 @@ The workflow requires:
   workflows](start-a-new-project/configure-github.md#github-app-for-dependabot-workflows)
   section.  The same app used by `auto-dependabot.yaml` and
   `repo-config-migration.yaml` is fine.
+* **The `pull_request_target` event allowed** for the workflow, in public
+  repositories, as described in the [Allow `pull_request_target`
+  workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+  section.
 * **Auto-merge enabled** in the repository settings (Settings > General >
   Pull Requests > Allow auto-merge).
 * **The three new Dependabot groups** in `.github/dependabot.yml`:
@@ -446,6 +455,11 @@ The workflow shares the same [GitHub App][GitHub App] as the repo-config and
 auto-dependabot workflows.  No additional secrets are needed — the black
 migration script does not make GitHub API calls.
 
+In public repositories, the `pull_request_target` event must be allowed for the
+workflow, as described in the [Allow `pull_request_target`
+workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+section.
+
 ## isort migration workflow
 
 Projects generated from the template also include a workflow
@@ -490,6 +504,11 @@ never exposed to the script.
 The workflow shares the same [GitHub App][GitHub App] as the repo-config and
 auto-dependabot workflows.  No additional secrets are needed — the isort
 migration script does not make GitHub API calls.
+
+In public repositories, the `pull_request_target` event must be allowed for the
+workflow, as described in the [Allow `pull_request_target`
+workflows](start-a-new-project/configure-github.md#allow-pull_request_target-workflows)
+section.
 
 It also relies on the template's `dependabot.yml` excluding `isort` from the
 `patch` and `minor` groups, so every `isort` update arrives as an individual
