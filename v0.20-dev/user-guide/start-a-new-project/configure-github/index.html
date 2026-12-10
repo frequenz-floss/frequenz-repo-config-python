@@ -890,6 +890,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#allow-pull_request_target-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Allow pull_request_target workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#github-app-for-dependabot-workflows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2601,6 +2612,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#allow-pull_request_target-workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Allow pull_request_target workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#github-app-for-dependabot-workflows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2765,6 +2787,45 @@ workflow check.</p>
 the <code>gh-pages</code> branch. You can read how to do this in the <a href="../#initialize-github-pages.md">Initialize GitHub
 Pages</a> section.</p>
 <h2 id="github-actions">GitHub Actions<a class="headerlink" href="#github-actions" title="Permanent link">¤</a></h2>
+<h3 id="allow-pull_request_target-workflows">Allow <code>pull_request_target</code> workflows<a class="headerlink" href="#allow-pull_request_target-workflows" title="Permanent link">¤</a></h3>
+<p>Some of the generated workflows run on the <code>pull_request_target</code> event,
+because they need a token with write access to act on pull requests opened by
+<a href="https://docs.github.com/en/code-security/dependabot/dependabot-version-updates">Dependabot</a> or from forks:</p>
+<ul>
+<li><code>auto-dependabot.yaml</code></li>
+<li><code>repo-config-migration.yaml</code></li>
+<li><code>black-migration.yaml</code></li>
+<li><code>isort-migration.yaml</code></li>
+<li><code>grpc-migration.yaml</code> (API projects only)</li>
+<li><code>labeler.yml</code></li>
+</ul>
+<p>GitHub <a href="https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target">blocks <code>pull_request_target</code> by default in public
+repositories</a>. When the event is blocked, these
+workflows end with a <em>Startup failure</em> without running any job. Some of them
+are required status checks, so no pull request can be merged either.</p>
+<p>To allow the event only for these workflows, create an <a href="https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution">Actions
+policy</a> in the repository settings, under <em>Actions</em> &gt;
+<em>Policies</em>. You can also create it in the organization settings, to cover all
+its repositories at once.</p>
+<ul>
+<li>
+<p>In <em>Target workflows</em>, use <em>Include by pattern</em> and add the paths of the
+  workflows above, for example <code>.github/workflows/labeler.yml</code>.</p>
+</li>
+<li>
+<p>In <em>Restrict events</em>, allow <code>pull_request_target</code> and <code>merge_group</code>.</p>
+<p>The allowed events are an allowlist for the targeted workflows. The
+migration workflows also run on <code>merge_group</code> to report their status check
+in the merge queue, so they need both events.</p>
+</li>
+<li>
+<p>Don't restrict actors in this policy. A run triggered by an actor that isn't
+  allowed fails completely, so a required status check would fail instead of
+  being reported as skipped.</p>
+</li>
+</ul>
+<p>After creating the policy, check the <em>Policy insights</em> page to make sure these
+workflows are no longer blocked.</p>
 <h3 id="github-app-for-dependabot-workflows">GitHub App for Dependabot workflows<a class="headerlink" href="#github-app-for-dependabot-workflows" title="Permanent link">¤</a></h3>
 <p>The templates include several workflows that act on <a href="https://docs.github.com/en/code-security/dependabot/dependabot-version-updates">Dependabot</a> PRs:</p>
 <ul>
@@ -2778,6 +2839,10 @@ Pages</a> section.</p>
 <li><strong><code>black-migration.yaml</code></strong> — reformats code when <a href="https://docs.github.com/en/code-security/dependabot/dependabot-version-updates">Dependabot</a> opens a major
   <code>black</code> update PR (see
   <a href="../../advanced-usage/#black-formatting-migration-workflow">Black formatting migration workflow</a>
+  for details).</li>
+<li><strong><code>isort-migration.yaml</code></strong> — reorders imports when <a href="https://docs.github.com/en/code-security/dependabot/dependabot-version-updates">Dependabot</a> opens an
+  <code>isort</code> update PR (see
+  <a href="../../advanced-usage/#isort-migration-workflow">isort migration workflow</a>
   for details).</li>
 <li><strong><code>grpc-migration.yaml</code></strong> — for API projects only, syncs <code>grpcio</code> and
   <code>protobuf</code> runtime floors after matching Dependabot updates (see
