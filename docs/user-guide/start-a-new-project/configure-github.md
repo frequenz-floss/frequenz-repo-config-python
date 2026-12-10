@@ -152,6 +152,10 @@ The templates include several workflows that act on [Dependabot] PRs:
   `black` update PR (see
   [Black formatting migration workflow](../advanced-usage.md#black-formatting-migration-workflow)
   for details).
+* **`isort-migration.yaml`** — reorders imports when [Dependabot] opens an
+  `isort` update PR (see
+  [isort migration workflow](../advanced-usage.md#isort-migration-workflow)
+  for details).
 * **`grpc-migration.yaml`** — for API projects only, syncs `grpcio` and
   `protobuf` runtime floors after matching Dependabot updates (see
   [gRPC migration workflow](../advanced-usage.md#grpc-migration-workflow)
