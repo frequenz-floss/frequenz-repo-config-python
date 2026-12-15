@@ -163,18 +163,26 @@ its repositories at once.
 * In *Target workflows*, use *Include by pattern* and add the paths of the
   workflows above, for example `.github/workflows/labeler.yml`.
 
-* In *Restrict events*, allow `pull_request_target` and `merge_group`.
+* In *Restrict events*, allow `pull_request_target`, `merge_group` and
+  `pull_request`.
 
-    The allowed events are an allowlist for the targeted workflows. The
-    migration workflows also run on `merge_group` to report their status check
-    in the merge queue, so they need both events.
+    The allowed events are an allowlist for the targeted workflows: any other
+    event these workflows run on is blocked, and the run ends with a *Startup
+    failure*. The migration workflows also run on `merge_group` to report their
+    status check in the merge queue. The `auto-dependabot.yaml` workflow
+    generated before v0.15.0 runs on `pull_request`, so repositories that still
+    have that version need `pull_request` too. Allowing it is safe, because it
+    gets less access than `pull_request_target`. It also matters for an
+    organization policy, which can cover repositories that still have older
+    versions of these workflows.
 
 * Don't restrict actors in this policy. A run triggered by an actor that isn't
   allowed fails completely, so a required status check would fail instead of
   being reported as skipped.
 
-After creating the policy, check the *Policy insights* page to make sure these
-workflows are no longer blocked.
+After creating or changing the policy, check the *Policy insights* page to make
+sure these workflows are no longer blocked. The migration script also reports
+the workflows whose latest run for an event ended with a *Startup failure*.
 
 ### GitHub App for Dependabot workflows
 
