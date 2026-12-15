@@ -74,8 +74,10 @@ def main() -> None:
     print("Only creating the repo-config migration app token for Dependabot...")
     migrate_repo_config_migration_workflow()
     print("=" * 72)
-    print("Checking that the `pull_request_target` workflows are not blocked...")
-    check_pull_request_target_policy()
+    print(
+        "Checking that no event is blocked for the `pull_request_target` workflows..."
+    )
+    check_actions_policy()
     print("=" * 72)
     print()
 
@@ -2360,7 +2362,7 @@ def migrate_repo_config_migration_workflow() -> None:
         manual_step(f"Failed to update {path}: {exc}. {manual_hint}")
 
 
-_PULL_REQUEST_TARGET_WORKFLOWS = (
+_POLICY_WORKFLOWS = (
     "auto-dependabot.yaml",
     "black-migration.yaml",
     "grpc-migration.yaml",
@@ -2368,35 +2370,37 @@ _PULL_REQUEST_TARGET_WORKFLOWS = (
     "labeler.yml",
     "repo-config-migration.yaml",
 )
-"""The template workflows that run on `pull_request_target`."""
+"""The template workflows that need an Actions policy to allow their events."""
 
-_PULL_REQUEST_TARGET_DOCS_URL = (
+_POLICY_DOCS_URL = (
     "https://frequenz-floss.github.io/frequenz-repo-config-python/latest/"
     "user-guide/start-a-new-project/configure-github/"
     "#allow-pull_request_target-workflows"
 )
-"""The documentation explaining how to allow the `pull_request_target` event."""
+"""The documentation explaining how to create the Actions policy."""
 
 
-def check_pull_request_target_policy() -> None:
-    """Check that the `pull_request_target` workflows are not blocked.
+def check_actions_policy() -> None:
+    """Check that no event is blocked for the `pull_request_target` workflows.
 
     GitHub blocks the `pull_request_target` event in public repositories by
-    default, unless an Actions policy allows it.  The policy can't be read
-    without admin permissions, so this looks at the latest
-    `pull_request_target` run of each template workflow the project has
-    instead.  A run that ended with a startup failure is reported as a manual
-    step, as it most likely means the event is blocked.
+    default, unless an Actions policy allows it.  A policy that allows it is
+    also an allowlist for the workflows it targets, so any other event these
+    workflows run on, like `merge_group`, or `pull_request` in older versions
+    of `auto-dependabot.yaml`, is blocked unless the policy allows it too.
+
+    The policy can't be read without admin permissions, so this looks at the
+    latest run of each event in the recent runs of each template workflow the
+    project has instead.  A run that ended with a startup failure is reported
+    as a manual step, as it most likely means the event is blocked.
 
     The check is skipped when the repository can't be determined, and for
-    workflows that never ran on `pull_request_target` or whose runs can't be
-    fetched.  The workflows that couldn't be fetched are mentioned in the
-    manual step, if there is one.
+    workflows with no recent runs or whose runs can't be fetched.  The
+    workflows that couldn't be fetched are mentioned in the manual step, if
+    there is one.
     """
     workflows = [
-        name
-        for name in _PULL_REQUEST_TARGET_WORKFLOWS
-        if Path(".github/workflows", name).exists()
+        name for name in _POLICY_WORKFLOWS if Path(".github/workflows", name).exists()
     ]
     if not workflows:
         print("  Skipped: no workflows running on `pull_request_target` found")
@@ -2411,17 +2415,19 @@ def check_pull_request_target_policy() -> None:
     unchecked: list[str] = []
     for name in workflows:
         try:
-            result = _get_latest_pull_request_target_result(repo, name)
+            results = _get_latest_run_results(repo, name)
         except _GitHubApiError as exc:
             print(f"  Skipped {name}: couldn't get its runs: {exc}")
             unchecked.append(name)
             continue
-        if result is None:
-            print(f"  Skipped {name}: no `pull_request_target` runs found")
-        elif result == "startup_failure":
-            failed.append(name)
-        else:
-            print(f"  Checked {name}: the latest run is {result}")
+        if not results:
+            print(f"  Skipped {name}: no runs found")
+            continue
+        for event, result in results.items():
+            if result == "startup_failure":
+                failed.append(f"{name} (`{event}`)")
+            else:
+                print(f"  Checked {name}: the latest `{event}` run is {result}")
 
     if failed:
         unchecked_note = (
@@ -2430,14 +2436,15 @@ def check_pull_request_target_policy() -> None:
             else ""
         )
         manual_step(
-            "The latest `pull_request_target` run of these workflows ended with "
-            f"a startup failure: {', '.join(failed)}. This most likely means "
-            "GitHub's default Actions policy blocks the `pull_request_target` "
-            "event in this repository. Please create an Actions policy that "
-            "allows it for these workflows, as explained in "
-            f"{_PULL_REQUEST_TARGET_DOCS_URL}. If a policy already allows the "
-            "event, the failure might come from a run that happened before it "
-            f"was created, and you can ignore this.{unchecked_note}"
+            "These workflows ended with a startup failure the last time these "
+            f"events triggered them: {', '.join(failed)}. This most likely means an "
+            "Actions policy blocks these events in this repository: either "
+            "GitHub's default policy, which blocks `pull_request_target`, or a "
+            "policy that targets these workflows and doesn't allow every event "
+            "they run on. Please create or update the Actions policy as "
+            f"explained in {_POLICY_DOCS_URL}. If the policy already allows "
+            "these events, the failures might come from runs that happened "
+            f"before it was changed, and you can ignore this.{unchecked_note}"
         )
 
 
@@ -2466,8 +2473,11 @@ def _get_github_repository() -> str | None:
         return None
 
 
-def _get_latest_pull_request_target_result(repo: str, workflow: str) -> str | None:
-    """Get the result of the latest `pull_request_target` run of a workflow.
+def _get_latest_run_results(repo: str, workflow: str) -> dict[str, str]:
+    """Get the result of the latest run of a workflow for each event.
+
+    Only the most recent runs are fetched, so an event that didn't trigger
+    the workflow in a while might be missing.
 
     The public GitHub API is used directly, as `gh` might not be authenticated.
     A token in `GH_TOKEN` or `GITHUB_TOKEN` is used if there is one, but it is
@@ -2478,17 +2488,18 @@ def _get_latest_pull_request_target_result(repo: str, workflow: str) -> str | No
         workflow: The workflow file name.
 
     Returns:
-        The conclusion of the latest run, or its status if it is not completed
-            yet, or `None` if there are no runs, or the workflow or repository
-            is not found (for example because the repository is private and
-            there is no token).
+        A mapping from each event in the recent runs to the conclusion of its
+            latest run, or its status if it is not completed yet.  It is empty
+            if there are no runs, or the workflow or repository is not found
+            (for example because the repository is private and there is no
+            token).
 
     Raises:
         _GitHubApiError: If the API request fails for any other reason.
     """
     url = (
         f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs"
-        "?event=pull_request_target&per_page=1"
+        "?per_page=100"
     )
     request = urllib.request.Request(
         url, headers={"Accept": "application/vnd.github+json"}
@@ -2502,17 +2513,28 @@ def _get_latest_pull_request_target_result(repo: str, workflow: str) -> str | No
             data = json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return None
+            return {}
         raise _GitHubApiError(f"HTTP {exc.code} {exc.reason}") from exc
     except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
         raise _GitHubApiError(str(exc)) from exc
 
     runs = data.get("workflow_runs") if isinstance(data, dict) else None
-    if not runs:
-        return None
-    # A run that is not completed yet has no conclusion, only a status
-    result = runs[0].get("conclusion") or runs[0].get("status")
-    return result if isinstance(result, str) else None
+    results: dict[str, str] = {}
+    if not isinstance(runs, list):
+        return results
+    # The runs come sorted from newest to oldest, so the first run of each
+    # event is its latest
+    for run in runs:
+        if not isinstance(run, dict):
+            continue
+        event = run.get("event")
+        if not isinstance(event, str) or event in results:
+            continue
+        # A run that is not completed yet has no conclusion, only a status
+        result = run.get("conclusion") or run.get("status")
+        if isinstance(result, str):
+            results[event] = result
+    return results
 
 
 def manual_step(message: str) -> None:
