@@ -24,12 +24,12 @@ description = "{{cookiecutter.description}}"
 readme = "README.md"
 {%- if cookiecutter.license == "MIT" %}
 license = "MIT"
+license-files = ["LICENSE"]
 {%- elif cookiecutter.license == "Proprietary" %}
 license = "LicenseRef-Proprietary"
 {%- else %}
 license = "{{cookiecutter.license}}"
 {%- endif %}
-license-files = ["LICENSE"]
 keywords = {{cookiecutter | keywords}}
 # TODO(cookiecutter): Remove and add more classifiers if appropriate
 classifiers = [

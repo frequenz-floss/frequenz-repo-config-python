@@ -14,7 +14,6 @@ name = "frequenz-actor-test"
 description = "Test description"
 readme = "README.md"
 license = "LicenseRef-Proprietary"
-license-files = ["LICENSE"]
 keywords = ["frequenz", "python", "actor", "test"]
 # TODO(cookiecutter): Remove and add more classifiers if appropriate
 classifiers = [
