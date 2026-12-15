@@ -74,6 +74,9 @@ def main() -> None:
     print("Only creating the repo-config migration app token for Dependabot...")
     migrate_repo_config_migration_workflow()
     print("=" * 72)
+    print("Removing `license-files` from pyproject.toml if there is no LICENSE...")
+    migrate_license_files()
+    print("=" * 72)
     print("Checking that the `pull_request_target` workflows are not blocked...")
     check_pull_request_target_policy()
     print("=" * 72)
@@ -2358,6 +2361,54 @@ def migrate_repo_config_migration_workflow() -> None:
         print(f"  Updated {path}: only create the app token for Dependabot PRs")
     except OSError as exc:
         manual_step(f"Failed to update {path}: {exc}. {manual_hint}")
+
+
+def migrate_license_files() -> None:
+    """Remove the `license-files` option when there is no `LICENSE` file.
+
+    The template used to set `license-files = ["LICENSE"]` for every license,
+    but only MIT projects get a `LICENSE` file.  setuptools warns when the
+    pattern doesn't match any files, and it will fail the build after
+    2027-02-18.
+
+    Only the exact line the template generated is removed.  Any other
+    `license-files` value was set by hand, so it is left alone.
+    """
+    pyproject = Path("pyproject.toml")
+    if not pyproject.exists():
+        print(f"  Skipped: {pyproject} not found")
+        return
+    if Path("LICENSE").exists():
+        print("  Skipped: the project has a LICENSE file")
+        return
+
+    try:
+        content = pyproject.read_text(encoding="utf-8")
+    except OSError as exc:
+        manual_step(
+            f"Failed to read {pyproject}: {exc}. Please remove the "
+            '`license-files = ["LICENSE"]` line manually, as there is no '
+            "LICENSE file."
+        )
+        return
+
+    new_content = re.sub(
+        r'(?m)^license-files\s*=\s*\[\s*"LICENSE"\s*\][ \t]*\n', "", content
+    )
+    if new_content == content:
+        print(f'  Skipped {pyproject}: no `license-files = ["LICENSE"]` found')
+        return
+
+    try:
+        replace_file_atomically(pyproject, new_content)
+    except OSError as exc:
+        manual_step(
+            f"Failed to update {pyproject}: {exc}. Please remove the "
+            '`license-files = ["LICENSE"]` line manually, as there is no '
+            "LICENSE file."
+        )
+        return
+    print(f"  Updated {pyproject}: removed `license-files`, as there is no LICENSE")
 
 
 _PULL_REQUEST_TARGET_WORKFLOWS = (
