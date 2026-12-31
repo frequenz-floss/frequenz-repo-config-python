@@ -48,6 +48,33 @@ updates:
           - "mkdocstrings*"
           - "mkdocstrings[python]"
 
+  # This entry is only here to keep the dependency graph of the golden files up
+  # to date. GitHub's automatic graph job also reads the cookiecutter template's
+  # `pyproject.toml`, which is not valid TOML, and aborts without updating the
+  # golden files, so we get security alerts for versions we don't use anymore.
+  # Directories listed here should get their own graph job instead.
+  - package-ecosystem: "pip"
+    directories:
+      - "/tests_golden/integration/test_cookiecutter_generation/actor/frequenz-actor-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/actor-proprietary/frequenz-actor-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/api/frequenz-api-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/api-proprietary/frequenz-api-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/app/frequenz-app-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/app-proprietary/frequenz-app-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/lib/frequenz-test-python"
+      - "/tests_golden/integration/test_cookiecutter_generation/lib-proprietary/frequenz-test-python"
+      - "/tests_golden/integration/test_cookiecutter_generation/model/frequenz-model-test"
+      - "/tests_golden/integration/test_cookiecutter_generation/model-proprietary/frequenz-model-test"
+    schedule:
+      interval: "monthly"
+      day: "wednesday"
+    labels:
+      - "part:tooling"
+      - "type:tech-debt"
+    # Disable version updates, the golden files are generated from the template.
+    # Security updates are not affected by this limit.
+    open-pull-requests-limit: 0
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
