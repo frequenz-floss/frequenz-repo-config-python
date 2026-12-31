@@ -79,15 +79,15 @@ dev-flake8 = [
 dev-formatting = ["black == 26.10.1", "isort == 9.0.2"]
 dev-mkdocs = [
   "black == 26.10.1",
-  "Markdown == 3.11.4",
+  "Markdown == 3.11.5",
   "griffe-frequenz-core == 1.1.0",
   "mike == 2.2.0",
   "mkdocs-gen-files == 0.6.1",
   "mkdocs-literate-nav == 0.6.3",
   "mkdocs-macros-plugin == 1.5.0",
-  "mkdocs-material == 9.8.2",
+  "mkdocs-material == 9.8.3",
   "mkdocstrings[python] == 1.0.8",
-  "mkdocstrings-python == 2.0.11",
+  "mkdocstrings-python == 2.0.12",
 ]
 dev-mypy = [
   "mypy == 2.4.1",
@@ -108,7 +108,7 @@ dev-pylint = [
 ]
 dev-pytest = [
   "pytest == 9.2.0",
-  "pylint == 4.2.0", # We need this to check for the examples
+  "pylint == 4.2.1", # We need this to check for the examples
   "cookiecutter == 2.7.1", # For checking the cookiecutter scripts
   "jinja2 == 3.1.6", # For checking the cookiecutter scripts
   "sybil >= 6.1.1, < 11", # Should be consistent with the extra-lint-examples dependency
